@@ -5,9 +5,9 @@
 
 ## Outcome *(required)*
 
-- **Items**: 25 | **Agreed**: 25 | **Amended**: 0 | **Rethinking**: 0 | **Disagreed**: 0 | **Open**: 0
+- **Items**: 33 | **Agreed**: 33 | **Amended**: 0 | **Rethinking**: 0 | **Disagreed**: 0 | **Open**: 0
 - **Open high-impact items**: 0
-- **Last session**: 2026-11-25, with Sriram
+- **Last session**: 2026-11-28, with Sriram
 
 ## Items *(required)*
 
@@ -183,11 +183,59 @@
     - My suggestion: Warn and record rather than block.
     - An example: A bundle already handed over is marked exchanged with the flag noted.
     - What changes if I am wrong: Flagged groups would have to be blocked until reopened.
+- [U-CLR-26] Items arrive in an X9 file that holds cash letters, each cash letter holds batches and each batch holds items | impact: high | covers: F-CLR-84 | response: agree | version: 1 | reason: none given | by: Sriram | date: 2026-11-28
+  - v1 (AI)
+    - What I think you mean: Items arrive in an X9 file that holds cash letters, each cash letter holds batches and each batch holds items.
+    - Why I am asking: It sets the input of the system.
+    - An example: A file with one cash letter of two batches brings in the items of both.
+    - What changes if I am wrong: Another input format would need different intake rules.
+- [U-CLR-27] The X9 file is the only way new items enter, while corrections and disputes for items already taken in arrive separately | impact: high | covers: F-CLR-85 | response: agree | version: 1 | reason: none given | by: Sriram | date: 2026-11-28
+  - v1 (AI)
+    - What I think you mean: The X9 file is the only way new items enter, while corrections and disputes for items already taken in arrive separately.
+    - Why I am asking: It decides how many intake paths exist.
+    - An example: A new dispute is reported without sending a file.
+    - What changes if I am wrong: A second intake path for single items would be added.
+- [U-CLR-28] Data the eligibility checks need that the standard records do not hold, such as the item date and flags, is carried inside the file in records the bank defines | impact: high | covers: F-CLR-86 | response: agree | version: 1 | reason: none given | by: Sriram | date: 2026-11-28
+  - v1 (AI)
+    - What I think you mean: Data the eligibility checks need that the standard records do not hold, such as the item date and flags, is carried inside the file in records the bank defines.
+    - Why I am asking: The checks cannot run without this data.
+    - An example: The item date travels in an added record beside the item.
+    - What changes if I am wrong: A separate data feed or manual entry would be needed.
+- [U-CLR-29] A setting for the receiving institution decides whether its items are exchanged on paper or as images | impact: high | covers: F-CLR-87 | response: agree | version: 1 | reason: none given | by: Sriram | date: 2026-11-28
+  - v1 (AI)
+    - What I think you mean: A setting for the receiving institution decides whether its items are exchanged on paper or as images.
+    - Why I am asking: The file does not say how an item is to be sent.
+    - An example: All items for a bank set to images are grouped into image file groups.
+    - What changes if I am wrong: The method would have to come with each file or item.
+- [U-CLR-30] A kind that may not be exchanged as an image goes on paper even when its receiving institution is sent images | impact: high | covers: F-CLR-88 | response: agree | version: 1 | reason: none given | by: Sriram | date: 2026-11-28
+  - v1 (AI)
+    - What I think you mean: A kind that may not be exchanged as an image goes on paper even when its receiving institution is sent images.
+    - Why I am asking: The receiver setting would otherwise conflict with Rule A10 section 8b.
+    - An example: A paper remittance for an image receiver goes into a paper bundle.
+    - What changes if I am wrong: These items would need review or be not eligible.
+- [U-CLR-31] A malformed file, or one whose batch, cash letter or file totals do not match its contents, is rejected as a whole | impact: high | covers: F-CLR-89 | response: agree | version: 1 | reason: none given | by: Sriram | date: 2026-11-28
+  - v1 (AI)
+    - What I think you mean: A malformed file, or one whose batch, cash letter or file totals do not match its contents, is rejected as a whole.
+    - Why I am asking: It decides whether part of a bad file is trusted.
+    - An example: One wrong batch total means no item from the file is taken in.
+    - What changes if I am wrong: Partial intake and its records would have to be added.
+- [U-CLR-32] Only the capture system may send X9 files, using an identity that has no staff permissions | impact: high | covers: F-CLR-90 | response: agree | version: 1 | reason: none given | by: Sriram | date: 2026-11-28
+  - v1 (AI)
+    - What I think you mean: Only the capture system may send X9 files, using an identity that has no staff permissions.
+    - Why I am asking: It sets who can create items.
+    - An example: A supervisor who tries to send a file is refused.
+    - What changes if I am wrong: Staff upload would have to be added.
+- [U-CLR-33] The system does not keep the images or the received file, and records only whether front and back images exist and their quality results | impact: high | covers: F-CLR-91 | response: agree | version: 1 | reason: none given | by: Sriram | date: 2026-11-28
+  - v1 (AI)
+    - What I think you mean: The system does not keep the images or the received file, and records only whether front and back images exist and their quality results.
+    - Why I am asking: Cheque images show names, signatures and account numbers.
+    - An example: After intake no cheque picture is held by this system.
+    - What changes if I am wrong: Storage, access and retention rules for images would be needed.
 
 ## Follow-ups *(required, or none)*
 
-none: all 25 items were checked, and none was disagreed or amended
+none: all 33 items were checked, and none was disagreed or amended
 
 ## Decisions Raised *(required, or none)*
 
-none: all 25 items were checked, and none raised a choice that is still open
+none: all 33 items were checked, and none raised a choice that is still open

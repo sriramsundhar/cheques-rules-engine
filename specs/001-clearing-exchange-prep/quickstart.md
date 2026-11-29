@@ -35,7 +35,8 @@ token() {
 
 ## Walk through (synthetic data only)
 
-1. Load members, routing and the calendar as a rule administrator.
+1. As a rule administrator, load members, routing with each receiver's paper or image setting,
+   and the calendar.
 
    ```shell
    curl -X PUT localhost:9000/reference/members \
@@ -44,25 +45,28 @@ token() {
      -d '{"members":["901","902"],"exceptions":[]}'
    ```
 
-2. Submit an eligible item.
+2. Make a synthetic X9 file. The generator will be a test utility.
 
    ```shell
-   curl -X POST localhost:9000/items \
-     -H "Authorization: Bearer $(token capture-1 capture-system)" \
-     -H 'Content-Type: application/json' \
-     -d '{"itemId":"SYN-000101","kind":"CHEQUE","amountCents":125000,"currency":"CAD",
-          "date":{"year":2026,"month":11,"day":27},"drawee":"901","localDrawee":false,
-          "payableOnDemand":true,"identifiedAsRequired":true,"meetsValueConditions":true,
-          "method":"PAPER","flags":[]}'
+   mvn -q test-compile exec:java -Dexec.classpathScope=test \
+     -Dexec.mainClass=com.example.SyntheticX9Files -Dexec.args="target/synthetic.x9"
    ```
 
-   Expect `ELIGIBLE` with the sections checked and the rule version.
+3. Send it as the capture system.
 
-3. Record the preparation steps. The item appears in an open bundle in `GET /groups`.
-4. As a rule administrator, set a cut-off a few minutes ahead in the calendar, then see the
+   ```shell
+   curl -X POST localhost:9000/files \
+     -H "Authorization: Bearer $(token capture-1 capture-system)" \
+     -H 'Content-Type: application/octet-stream' \
+     --data-binary @target/synthetic.x9
+   ```
+
+   Expect 202 with a fileId. Send it again and expect "already received".
+
+4. List the items. Open one and see its file, cash letter, batch, method and reasons.
+5. As a rule administrator, set a cut-off a few minutes ahead in the calendar, then see the
    bundle close.
-5. Report it exchanged as the sending system. Reopening it is then refused.
-6. Submit an item over CAD 25,000,000.00 and open it on the screen. Expect `NOT_ELIGIBLE`
-   citing A1 s.13.
+6. Report it exchanged as the sending system. Reopening it is then refused.
+7. Send the synthetic file with a wrong batch total. Expect a rejection and no new items.
 
 Institution numbers here are made up.

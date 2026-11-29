@@ -27,6 +27,14 @@ Terms used below: a Member belongs to Payments Canada; a Direct Clearer exchange
 - [F-CLR-81] A person resolves a review item by correcting its data or flag with a reason so the checks run again, or by confirming a correct flag so the item becomes not eligible, and nobody can mark an item eligible directly | evidence: stated: Sriram, 2026-11-25; understanding.md U-CLR-23 | status: confirmed
 - [F-CLR-82] Operators view, resolve reviews and mark groups exchanged, supervisors can also reopen groups and close them again, and rule administrators view and load rule versions | evidence: stated: Sriram, 2026-11-25; understanding.md U-CLR-24 | status: confirmed
 - [F-CLR-83] A flagged group can still be marked exchanged after a warning, and this is recorded | evidence: stated: Sriram, 2026-11-25; understanding.md U-CLR-25 | status: confirmed
+- [F-CLR-84] Items arrive in an X9 file that holds cash letters, each cash letter holds batches and each batch holds items | evidence: stated: Sriram, 2026-11-28; understanding.md U-CLR-26 | status: confirmed
+- [F-CLR-85] The X9 file is the only way new items enter, while corrections and disputes for items already taken in arrive separately | evidence: stated: Sriram, 2026-11-28; understanding.md U-CLR-27 | status: confirmed
+- [F-CLR-86] Data the eligibility checks need that the standard records do not hold, such as the item date and flags, is carried inside the file in records the bank defines | evidence: stated: Sriram, 2026-11-28; understanding.md U-CLR-28 | status: confirmed
+- [F-CLR-87] A setting for the receiving institution decides whether its items are exchanged on paper or as images | evidence: stated: Sriram, 2026-11-28; understanding.md U-CLR-29 | status: confirmed
+- [F-CLR-88] A kind that may not be exchanged as an image goes on paper even when its receiving institution is sent images | evidence: stated: Sriram, 2026-11-28; understanding.md U-CLR-30 | status: confirmed
+- [F-CLR-89] A malformed file, or one whose batch, cash letter or file totals do not match its contents, is rejected as a whole | evidence: stated: Sriram, 2026-11-28; understanding.md U-CLR-31 | status: confirmed
+- [F-CLR-90] Only the capture system may send X9 files, using an identity that has no staff permissions | evidence: stated: Sriram, 2026-11-28; understanding.md U-CLR-32 | status: confirmed
+- [F-CLR-91] The system does not keep the images or the received file, and records only whether front and back images exist and their quality results | evidence: stated: Sriram, 2026-11-28; understanding.md U-CLR-33 | status: confirmed
 - [F-CLR-41] The bank exchanges items both as paper bundles and as images | evidence: stated: Sriram, 2026-11-24; understanding.md U-CLR-1 | status: confirmed
 
 ## Constraints and Regulation *(required, or none)*
@@ -126,6 +134,8 @@ What nobody has answered yet, with the role most likely to know.
 - Does the bank hold Standard 015 and the ANSI X9.100-187-2008 specification, which Rule A10 says is sold by ANSI? | ask: clearing operations
 - Where does item data come from, and in what form? | ask: item capture system owner
 - How many items arrive per day, and what are the exchange cut-off times? | ask: clearing operations
+- What is the layout of the records the bank adds to the X9 file? | ask: item capture system owner
+- Do the standard X9 records really lack the item date, kind, dispute and protest data, and what does Standard 015 add? | ask: item capture system owner
 - Which holiday calendar defines a business day? | ask: clearing operations
 - Which exceptions in sections 5 and 13a does the bank actually handle? | ask: clearing operations
 - Are paper pre-authorized debits still to be accepted until 2028-12-01? | ask: compliance

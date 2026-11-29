@@ -5,25 +5,51 @@
 Domain types are Java records and enums in `com.example.domain`. They have no Akka imports,
 except `@TypeName` on events.
 
+## Received file (`ReceivedFileEntity`, entity id = file identity)
+
+fileId, contentHash, attempts (sender, receivedAt, result, reasons), status, cashLetters
+(number and their batches), counts (items, taken in, not taken in, repeated), chunkCount,
+chunksDone.
+
+| Status | Meaning |
+|--------|---------|
+| RECEIVING | upload in progress |
+| REJECTED | malformed, totals wrong, item cannot be identified, or identity reused |
+| ABANDONED | upload never finished |
+| ACCEPTED | checked; intake not finished |
+| COMPLETED | every item handled |
+
+REJECTED and ABANDONED may receive a new attempt. At most 100 rejection reasons are kept, each
+with record number, cash letter and batch.
+
+Events: `UploadStarted`, `FileRejected`, `UploadAbandoned`, `FileAccepted`, `RepeatReceived`,
+`ItemNotTakenIn` (itemId, reason: not CAD, or already received), `ChunkTakenIn`,
+`IntakeCompleted`.
+
+## Intake chunk (`IntakeChunkEntity`, id = fileId, attempt and chunk number)
+
+Up to 250 parsed items. No image bytes. Deleted when taken in or when the attempt fails.
+
 ## Item (`ItemEntity`, entity id = item id)
 
 | Field | Type | Notes |
 |-------|------|-------|
-| itemId | String | 1 to 36 characters, letters, digits and `-` |
+| itemId | String | sending institution, business date, item sequence number; 1 to 36 characters |
+| origin | record | fileId, cashLetter, batch (FR-043) |
 | kind | ItemKind | the kinds A1 lists, plus `OTHER` |
 | amountCents | Long, optional | missing or unreadable means needs review |
-| currency | String | only `CAD` is accepted |
+| currency | String, optional | missing means needs review; other than `CAD` is not taken in |
 | date | ItemDate, optional | full date, or year and month with no day |
 | drawee | String, optional | institution number |
 | localDrawee | boolean | drawn on a qualifying local |
 | payableOnDemand, identifiedAsRequired, meetsValueConditions | Boolean, optional | supplied; missing means needs review |
 | interMemberPurpose | enum, optional | `SETTLEMENT_BALANCE`, `FLOW_IMBALANCE`, `LYNX_EMERGENCY` |
-| method | `PAPER` or `IMAGE` | may change only while in no group |
+| method | `PAPER` or `IMAGE`, optional | from the receiver setting; kinds barred from images are `PAPER`; unchanged while in a group |
 | flags | set | `PROTEST`, `POSSIBLE_SPLIT`, `DAMAGED`, `ATTACHMENT_NOT_REMOVABLE`, `NOT_MACHINE_READABLE`, `REPLACEMENT_NEEDED` |
 | confirmedFlags | set | a confirmed `PROTEST` or `POSSIBLE_SPLIT` makes the item not eligible |
-| disputed | boolean | may be set before the item is submitted |
+| disputed | boolean | may be set before the item arrives |
 | preparation | set | `ATTACHMENTS_REMOVED`, `FIELDS_ENCODED`, `ERRORS_CORRECTED`, `IMAGED_OR_ARRANGED` |
-| imageQuality | record, optional | frontUsable, backUsable, blackAndWhiteDpi |
+| imageQuality | record, optional | frontPresent, backPresent, frontUsable, backUsable, blackAndWhiteDpi |
 | decisions | list | newest last; see below |
 | assignment | record, optional | groupId, confirmed |
 | exchangedAt | Instant, optional | set once |
@@ -35,7 +61,7 @@ section, own-words text), sectionsChecked, exceptionUsed (optional), recheckOn (
 waiting), ruleVersionId, decidedAt.
 
 A new decision is recorded when the outcome, reasons or rule version differ from the last one.
-Submission and manual resolution always record one.
+Intake and manual resolution always record one. A decision also records the method.
 
 ### Item states
 
@@ -43,16 +69,16 @@ The state is derived, not stored.
 
 | State | Condition |
 |-------|-----------|
-| captured | submitted, no decision |
+| captured | taken in, no decision |
 | assessed | has a decision, no confirmed assignment |
 | prepared | confirmed assignment |
 | exchanged | `exchangedAt` set; no further change is accepted |
 
 ### Events
 
-`ItemSubmitted`, `DecisionRecorded`, `ItemCorrected`, `FlagRaised`, `FlagConfirmed`,
+`ItemTakenIn`, `DecisionRecorded`, `ItemCorrected`, `FlagRaised`, `FlagConfirmed`,
 `DisputeRecorded`, `DisputeCleared`, `PreparationRecorded`, `ImageQualityRecorded`,
-`ExchangeMethodChanged`, `GroupAssigned`, `PlacementConfirmed`, `GroupReleased`,
+`GroupAssigned`, `PlacementConfirmed`, `GroupReleased`,
 `ItemExchanged`.
 
 Manual events carry actor, reason and time.
@@ -60,7 +86,7 @@ Manual events carry actor, reason and time.
 ## Eligibility checks
 
 Pure functions. Input: item, `EligibilityContext` (rule version settings, member list, holidays),
-today. Each failing check adds one reason.
+today. Each failing check adds one reason. The context also holds routing and receiver settings.
 
 | Check | Section | Outcome when it fails |
 |-------|---------|-----------------------|
@@ -74,9 +100,13 @@ today. Each failing check adds one reason.
 | No protest direction | A1 s.12 | needs review; not eligible once confirmed |
 | Within the amount limit, or an inter-member exception | A1 s.13a | not eligible |
 | Not flagged as split | A1 s.13b | needs review; not eligible once confirmed |
-| Kind allowed as an image (image method only) | A10 s.8b | not eligible |
 
 When several fail: not eligible wins, then needs review, then waiting.
+
+**Exchange method** (not a check): the receiver's setting for the drawee. Bonds and coupons,
+paper remittances, the listed Government of Canada securities and returned item envelopes are
+always `PAPER` (A10 s.8b), and the decision says so. With no setting the method is empty and
+the item is held out of grouping with `NO_SETTING`.
 
 ## Rule version (`RuleBookEntity`, one instance)
 
@@ -94,7 +124,7 @@ Event: `RuleVersionLoaded`.
 | Entity | Holds |
 |--------|-------|
 | `MemberDirectoryEntity` | member institution numbers, listed exceptions, whether a list was ever loaded |
-| `ExchangeRoutingEntity` | per drawee institution: receiver, exchange point, processing site; combination agreements |
+| `ExchangeRoutingEntity` | per drawee institution: receiver, exchange point, processing site; per receiver: `PAPER` or `IMAGE`; combination agreements |
 | `BusinessCalendarEntity` | holidays, cut-off times |
 
 An eligible item with no route is held out of grouping and shows `NO_ROUTE`.
@@ -153,10 +183,22 @@ accepted and recorded the same way. Repeating any command is safe.
 `GroupOpened`, `ItemAdded`, `ItemAmended`, `ItemRemoved`, `ClosingStarted`, `GroupClosed`,
 `GroupDiscarded`, `GroupFlagged`, `GroupReopened`, `GroupExchanged`.
 
+## Workflow states
+
+| Workflow | States |
+|----------|--------|
+| `FileIntakeWorkflow` | taking in (chunk n of N), completed |
+| `PlacementWorkflow` | choosing group, assigned, added, placed, released, ended |
+| `GroupCloseWorkflow` | checking entries (page), completing, done |
+| `GroupExchangeWorkflow` | marking items (page), done |
+| `RevalidationWorkflow` | rechecking (page), done |
+
 ## Views
 
 | View | Source | Queries |
 |------|--------|---------|
+| `ReceivedFilesView` | `ReceivedFileEntity` events | all, newest first; by status |
+| `IntakeExceptionsView` | `ReceivedFileEntity` events | items not taken in, by file (paged) |
 | `ItemsView` | `ItemEntity` events | by outcome (paged); all (paged); unexchanged (paged); unexchanged by drawee |
 | `ExchangeGroupsView` | `ExchangeGroupEntity` events | by status; open and created before a time; by receiver and exchange cycle |
 

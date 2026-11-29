@@ -1,6 +1,6 @@
 # Research: Cheque Clearing Eligibility and Exchange Preparation
 
-**Branch**: `001-clearing-exchange-prep` | **Date**: 2026-11-28 | **Spec**: [spec.md](spec.md)
+**Branch**: `001-clearing-exchange-prep` | **Date**: 2026-11-28, revised the same day for X9 intake | **Spec**: [spec.md](spec.md)
 
 Sources: the spec, `discovery/clearing-eligibility/`, and the Akka documentation refreshed on
 2026-11-28 (`akka-context/sdk/`). The project uses Akka SDK 3.7.3 and targets Java 21.
@@ -10,7 +10,7 @@ Sources: the spec, `discovery/clearing-eligibility/`, and the Akka documentation
 **Decision**: One Event Sourced Entity per group holds the group state and its ordered
 entries. An entry is the item id and the amount in cents. Item ids are at most 36
 characters. Reads of the contents are paged, 500 entries at a time. This is proven by
-measurement in delivery Phase 1 before anything is built on it.
+measurement in delivery Phase 2 before anything is built on it.
 
 **Rationale**: Adding an item and closing the group are handled by one single writer. The
 spec requires that an item is either in the closed list or in a new group, never half of
@@ -28,7 +28,7 @@ after measurement, so that a full group does not write a large snapshot 400 time
 
 - Group header entity plus segment entities of 1,000 entries. Each state stays under 100 KB.
   Not chosen now: closing becomes a process across up to 41 entities, with its own race
-  between sealing and adding. This is the fallback if Phase 1 fails or multi-region is needed.
+  between sealing and adding. This is the fallback if Phase 2 fails or multi-region is needed.
 - Contents only in a View. Rejected: a View is eventually consistent, and the closed list
   must be exact.
 - A smaller group limit, such as 5,000. Rejected: the spec expects groups to fill to 40,000.
@@ -61,7 +61,7 @@ checks every entry again, in pages of 200, removes any that are no longer eligib
 closes. Removal by events alone can lose a race with a cut-off. The check at close also covers
 conditions that change with the date, such as the pre-authorized debit end date.
 
-**Risk**: A full image group needs 40,000 item calls to close. Phase 1 measures it.
+**Risk**: A full image group needs 40,000 item calls to close. Phase 2 measures it.
 
 **Alternatives considered**: Trusting the removal events (leaves a window). Checking only
 items with a recent change (needs a second record of what changed).
@@ -69,16 +69,15 @@ items with a recent change (needs a second record of what changed).
 ## R4. Where eligibility is decided
 
 **Decision**: The checks are plain Java in `domain`: item, context and date go in, a decision
-comes out. The item entity runs them inside its command handler. The caller loads the context
-(rule version, member list, holidays) and passes it with the command. The submit call returns
-the decision in its reply.
+and an exchange method come out. The item entity runs them inside its command handler. The
+caller loads the context (rule version, member list, holidays, routing) with one shared class
+and passes it with the command.
 
 **Rationale**: The checks are testable without the runtime. The decision and the item state
-change together, so a concurrent change cannot produce a decision on old item data.
+change together.
 
-**Alternatives considered**: A rules component of its own (it has no state to keep). A Workflow
-per submission (one step, which the guide rules out). A Consumer that decides after submission
-(the submitter would not get the decision).
+**Alternatives considered**: A rules component of its own (it has no state to keep). A
+Consumer that decides after intake (intake could not report what it decided).
 
 **Precedence when several reasons apply**: not eligible, then needs review, then waiting, then
 eligible. All reasons are recorded.
@@ -134,16 +133,15 @@ member list (a Key Value Entity change does not say which member went).
 
 ## R9. Access control
 
-**Decision**: Endpoints validate a bearer token (`@JWT`) and read a `role` claim. The roles are
-`operator`, `supervisor`, `rule-administrator` and `sending-system`, from FR-037. The caller's
-identity comes from the `sub` claim and is recorded on every manual action.
+**Decision**: Endpoints validate a bearer token (`@JWT`) and read a `role` claim:
+`operator`, `supervisor`, `rule-administrator`, `sending-system` (FR-037) and `capture-system`,
+which may only send files. The `sub` claim is recorded as the sender or actor.
 
 **Rationale**: Akka validates tokens at the endpoint. No identity code is written here.
 
-**Open**: The spec names no role for the system that submits items, preparation steps, image
-results and disputes, or for who loads reference data. The plan proposes `capture-system` for
-the first and `rule-administrator` for the second. Both are in the Decisions Log as open. The
-bank's identity provider is unknown.
+**Open**: The spec says it is not decided who may report disputes, preparation steps and image
+results after intake. Nobody is allowed on those routes until it is. Who loads reference data
+is also open. The bank's identity provider is unknown.
 
 **Local development**: Akka accepts unsigned tokens in dev mode and tests. Deployed services
 must have signing keys configured.
@@ -167,15 +165,22 @@ cannot change, so the log cannot change.
 
 **Alternatives considered**: A clearing log entity (a copy that must follow every reopen).
 
-## R12. HTTP or gRPC for other systems
+## R12. Receiving a large file
 
-**Decision**: HTTP with JSON for every caller.
+**Decision**: An HTTP route takes the request as a stream (`HttpRequest`), turns the body into
+an input stream, and reads it record by record. Image data is skipped as it arrives and is
+never buffered or stored.
 
-**Rationale**: The operations screen needs HTTP. The capture system and its format are unknown.
-One API is simpler.
+**What the documentation says**: an endpoint that takes the whole body at once
+(`HttpEntity.Strict`) holds it in memory, up to 8 MB. The low-level request is the documented
+way to stream, for advanced use.
 
-**Alternatives considered**: gRPC for the capture and sending systems, which the guide prefers
-for non-browser callers. Revisit when the capture system is known.
+**Not known**: the server limits on size and time for a streamed request, and any limit of the
+deployed platform. Delivery Phase 1 finds them.
+
+**Alternatives considered**: gRPC client streaming (the sender must wrap the file in
+messages). Upload to object storage and read from there (keeps the file, which FR-047 forbids).
+Sender splits files by cash letter (the fallback).
 
 ## R13. Operations screen
 
@@ -185,15 +190,52 @@ step. The screen reloads data after each action.
 
 **Rationale**: Constitution principle IV. The mock is already plain HTML and JavaScript.
 
-## R14. Duplicates
+## R14. Repeats
 
-**Decision**: The item id is the entity id. Submitting the same id with the same data returns
-the existing decision. The same id with different data is refused with a conflict.
+**Decision**: The received file entity id comes from the file header: sending institution,
+creation date, creation time and modifier. A hash of the bytes is kept with it. The same
+identity and hash after acceptance is "already received". The same identity with a different
+hash is rejected. A rejected file may be sent again. A file whose header cannot be read gets a
+generated id.
+
+The item entity id is the sending institution, business date and item sequence number, at most
+36 characters. A repeated item is not changed and is listed in the file's exceptions.
 
 ## R15. Volume
 
-**Decision**: No target is set. Design and tests assume 100,000 items a day and one image group
-of 40,000. These are assumptions for sizing, not figures from the bank.
+**Decision**: No target is set. Design and tests assume 100,000 items a day, one file of up to
+20,000 items and 1 GB, and one image group of 40,000. These are assumptions for sizing, not
+figures from the bank.
+
+## R16. Reading X9
+
+**Decision**: A small reader in `domain` handles the record types needed: file header, cash
+letter header, batch header, item detail and its addenda, image view records, user records,
+and the batch, cash letter and file control records. It assumes each record has a 4-byte
+length before it and that the text is EBCDIC, with ASCII selectable. The bank's added data is
+read by one separate class.
+
+**Rationale**: Only a few records matter. No dependency is added.
+
+**Not verified**: this structure comes from general knowledge of the standard. Neither
+ANSI X9.100-187 nor Payments Canada Standard 015 has been read. Field positions must come from
+the specification or a sample file before Phase 4.
+
+**Alternatives considered**: a third-party X9 library (a new dependency to justify, and its
+handling of images and Canadian usage is unknown).
+
+## R17. Checking the whole file before taking anything in
+
+**Decision**: While reading, parsed item data is staged in chunks of 250 items
+(`IntakeChunkEntity`). Structure and totals are checked at the end. Only then is the file
+accepted. `FileIntakeWorkflow` takes in the items chunk by chunk and deletes each chunk. A
+rejected or abandoned upload has its chunks deleted.
+
+**Rationale**: Memory stays flat, intake survives restarts (FR-046), and no image or file is
+stored (FR-047).
+
+**Alternatives considered**: hold all parsed items in memory (lost on restart). Take items in
+while reading (a bad total at the end would be too late).
 
 ## Not decided here
 

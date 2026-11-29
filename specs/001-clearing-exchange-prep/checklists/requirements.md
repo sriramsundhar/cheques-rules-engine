@@ -37,4 +37,8 @@
   for `/akka:clarify`.
 - The one stated implementation constraint (items arrive through a programming interface)
   was given by the user and is recorded under Assumptions.
-- The operations screen mock M-CLR-1 version 1 is approved.
+- The operations screen mock M-CLR-1 version 1 is approved. It does not show received files
+  or an item's file, cash letter and batch, which FR-035 now asks for.
+- The X9 intake amendment of 2026-11-28 was answered by Sriram. Two matters stay open under
+  Assumptions: the layout of the added records, and who reports disputes, preparation steps
+  and later image results.

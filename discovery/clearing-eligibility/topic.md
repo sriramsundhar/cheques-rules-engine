@@ -6,16 +6,16 @@
 
 ## Where It Stands
 
-All 25 understanding items are agreed and all 83 findings are confirmed, and the spec in specs/001-clearing-exchange-prep and its approved screen mock reflect them. The next step is planning; today's process, available products and some compliance and operations questions are still unknown.
+All 33 understanding items are agreed and all 91 findings are confirmed. The spec in specs/001-clearing-exchange-prep now takes items from X9 files; its plan and the approved screen mock, version 2, cover that. The next step is tasks.
 
 ## Files
 
 - notes.md | 0 findings
 - materials.md | 0 findings
-- research.md | 68 findings: 68 confirmed, 0 inferred, 0 observed
+- research.md | 76 findings: 76 confirmed, 0 inferred, 0 observed
 - landscape.md | 3 findings: 3 confirmed, 0 inferred, 0 observed
 - concepts.md | 12 findings: 12 confirmed, 0 inferred, 0 observed
-- understanding.md | 0 findings, 25 items agreed, 0 open
+- understanding.md | 0 findings, 33 items agreed, 0 open
 - mocks/index.md | 0 findings, 1 mock approved
 
 ## Related Topics *(required, or none)*

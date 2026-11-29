@@ -1,36 +1,44 @@
 # HTTP API Contract
 
-JSON over HTTP. Every route except `/ui/**` needs a bearer token with a `role` claim and a
+JSON over HTTP, except the file upload. Every route except `/ui/**` needs a bearer token with a `role` claim and a
 `sub` claim. Amounts are integers in cents. Dates are `YYYY-MM-DD`. Request and response
 records belong to the endpoints, not to the domain.
 
 Roles: `OP` operator, `SU` supervisor, `RA` rule-administrator, `SS` sending-system,
-`CS` capture-system (proposed, see the Decisions Log).
+`CS` capture-system, which may only send files.
+**Undecided** means no role is allowed until security decides (see the Decisions Log).
+
+## Files (`FileEndpoint`)
+
+| Method and path | Roles | Body | Result |
+|-----------------|-------|------|--------|
+| `POST /files` | CS | the X9 file as `application/octet-stream` | 202 accepted with fileId and counts; 200 already received; 400 rejected with reasons; 409 identity reused with other content |
+| `GET /files?status=&pageToken=` | OP SU RA | | page of received files |
+| `GET /files/{fileId}` | OP SU RA, and CS for its own files | | attempts, reasons, cash letters, batches, counts |
+| `GET /files/{fileId}/exceptions?pageToken=` | OP SU RA | | items not taken in, with reasons |
+
+The request is read as a stream. 202 means the file passed its checks; items are taken in
+afterwards. No route returns a file or an image.
 
 ## Items (`ItemEndpoint`)
 
 | Method and path | Roles | Body | Result |
 |-----------------|-------|------|--------|
-| `POST /items` | CS | item data | 201 with decision; 200 when already submitted with the same data; 409 different data; 400 not CAD or malformed id |
 | `GET /items?outcome=&pageToken=` | OP SU RA | | page of summaries |
-| `GET /items/{itemId}` | OP SU RA | | item, state, decisions with reasons and sections |
-| `PUT /items/{itemId}/preparation` | CS OP SU | steps done | item |
-| `PUT /items/{itemId}/image-quality` | CS | frontUsable, backUsable, blackAndWhiteDpi | item |
-| `PUT /items/{itemId}/exchange-method` | CS OP SU | method | item; 409 while in a group |
-| `POST /items/{itemId}/flags` | CS OP SU | flag, reason | new decision |
-| `PUT /items/{itemId}/dispute` | CS OP SU | reason | new decision |
-| `DELETE /items/{itemId}/dispute` | CS OP SU | reason | new decision |
+| `GET /items/{itemId}` | OP SU RA | | item, origin, state, method, decisions with reasons and sections |
+| `POST /items/{itemId}/flags` | OP SU | flag, reason | new decision |
 | `POST /items/{itemId}/corrections` | OP SU | changed fields, removed flags, reason | new decision; 409 when its group is closed |
 | `POST /items/{itemId}/flag-confirmations` | OP SU | flag, reason | not eligible decision |
+| `PUT /items/{itemId}/dispute` | Undecided | reason | new decision |
+| `DELETE /items/{itemId}/dispute` | Undecided | reason | new decision |
+| `PUT /items/{itemId}/preparation` | Undecided | steps done | item |
+| `PUT /items/{itemId}/image-quality` | Undecided | quality results, no image | item |
 
-There is no route that sets an outcome (FR-036). A missing reason is a 400.
-
-Item data: itemId, kind, amountCents, currency, date (`{year, month, day?}`), drawee,
-localDrawee, payableOnDemand, identifiedAsRequired, meetsValueConditions, interMemberPurpose,
-method, flags.
+No route creates an item, sets an outcome (FR-036) or changes the method of one item. A
+missing reason is a 400. A dispute may name an item that has not arrived yet.
 
 Decision: outcome, reasons (`code`, `section`, `explanation`), sectionsChecked, exceptionUsed,
-recheckOn, ruleVersionId, decidedAt.
+recheckOn, method, ruleVersionId, decidedAt.
 
 ## Exchange groups (`ExchangeGroupEndpoint`)
 
@@ -60,7 +68,7 @@ settlement entry is `settlementStream` (FR-038). This release has no settlement 
 | Method and path | Roles (proposed) |
 |-----------------|------------------|
 | `PUT /reference/members` | RA |
-| `PUT /reference/routing` | RA |
+| `PUT /reference/routing`, including receiver paper or image settings | RA |
 | `PUT /reference/calendar` | RA |
 | `GET /reference/{members, routing, calendar}` | OP SU RA |
 
